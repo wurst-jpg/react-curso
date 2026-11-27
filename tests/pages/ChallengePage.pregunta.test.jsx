@@ -1,6 +1,6 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter, Route, Routes } from 'react-router'
+import { Link, MemoryRouter, Route, Routes } from 'react-router'
 import ChallengePage from '../../src/pages/ChallengePage.jsx'
 import { ProgressProvider } from '../../src/progress/ProgressContext.jsx'
 
@@ -65,7 +65,15 @@ function renderAt(path) {
     <ProgressProvider>
       <MemoryRouter initialEntries={[path]}>
         <Routes>
-          <Route path="/reto/:challengeId" element={<ChallengePage />} />
+          <Route
+            path="/reto/:challengeId"
+            element={
+              <>
+                <Link to="/reto/m00-l2-c1">Ir al otro reto</Link>
+                <ChallengePage />
+              </>
+            }
+          />
                   </Routes>
       </MemoryRouter>
     </ProgressProvider>,
@@ -109,6 +117,9 @@ test('copia el reto con el código en vivo y sin resultados si no se comprobó',
   expect(copied).toContain('{/* mi cambio */}')
   expect(copied).toContain('### /src/main.jsx')
   expect(copied).not.toContain('### /App.js')
+  expect(copied).not.toContain('__harness__')
+  expect(copied).not.toContain('__runner__')
+  expect(copied).not.toContain('__entry__')
   expect(copied).not.toContain('package.json')
   expect(copied).toContain('Todavía no he pulsado Comprobar.')
   expect(copied).toContain('Pistas que ya abrí: 0 de')
@@ -131,4 +142,27 @@ test('incluye el resultado de Comprobar y solo las pistas abiertas, nunca la sol
   expect(copied).not.toContain('Borra "Texto por cambiar"')
   expect(copied).not.toContain('<h1>¡Hola, React!</h1>')
   expect(copied).toContain('No escribí una duda concreta')
+})
+
+test('si ya vio la solución, lo dice (y el código de la solución no se copia)', async () => {
+  const user = userEvent.setup()
+  mockClipboard()
+  renderAt('/reto/m00-l1-c1')
+  await user.click(screen.getByRole('button', { name: 'Ver solución' }))
+  await user.click(screen.getByRole('button', { name: 'Sí, ver la solución' }))
+  await ask(user)
+  expect(copied).toContain('Ya vi la solución de este reto.')
+})
+
+test('al cambiar de reto el panel se cierra y la duda se borra', async () => {
+  const user = userEvent.setup()
+  mockClipboard()
+  renderAt('/reto/m00-l1-c1')
+  await user.click(screen.getByRole('button', { name: 'Pregúntale a Claude' }))
+  await user.type(screen.getByLabelText('¿Qué no entiendes? (opcional)'), 'duda vieja')
+  await user.click(screen.getByRole('link', { name: 'Ir al otro reto' }))
+  await waitFor(() => expect(screen.queryByRole('heading', { name: 'Di hola' })).toBeNull())
+  expect(screen.queryByLabelText('¿Qué no entiendes? (opcional)')).toBeNull()
+  await user.click(screen.getByRole('button', { name: 'Pregúntale a Claude' }))
+  expect(screen.getByLabelText('¿Qué no entiendes? (opcional)')).toHaveValue('')
 })
