@@ -77,6 +77,8 @@ function ChallengeView({ entry, nextChallenge }) {
             onRevealHint={revealHint}
             onRestart={restart}
             canCleanStart={challenge.startFrom === 'previous'}
+            moduleTitle={module.title}
+            lesson={lesson}
             getCleanStart={() => cleanStartFiles(course, challenge.id)}
           />
         </div>
